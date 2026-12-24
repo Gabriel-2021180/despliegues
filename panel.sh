@@ -41,7 +41,7 @@ preparar() {
     error "La base está en $hay y no vuelve atrás: se perderían datos. Se corrige con un build nuevo."
   fi
   # Etapas que superó al construirse. Los builds de antes de este panel no las tienen.
-  for origen in "$(api "repos/$REPO/commits/$sha" --jq '.parents[0].sha // empty')" "$sha"; do
+  for origen in "$sha" "$(api "repos/$REPO/commits/$sha" --jq '.parents[0].sha // empty')"; do
     [ -n "$origen" ] || continue
     run="$(api "repos/$REPO/actions/workflows/build.yml/runs?branch=develop&head_sha=$origen&per_page=1" --jq '.workflow_runs[0].id // empty' || true)"
     [ -z "$run" ] || { etapas="$(api "repos/$REPO/actions/runs/$run/jobs?per_page=50" --jq '[.jobs[] | select(.conclusion == "success" and (.name | test("Número|Guardar") | not)) | .name] | sort')"; break; }
