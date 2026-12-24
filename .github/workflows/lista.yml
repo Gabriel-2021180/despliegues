@@ -1,0 +1,20 @@
+# Cada 10 minutos agrega los builds nuevos a la lista de deploy. Run workflow lo hace ya.
+# No despliega nada.
+name: lista de builds
+
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+
+permissions: { contents: write }
+concurrency: { group: lista, cancel-in-progress: false }
+
+jobs:
+  lista:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: main, fetch-depth: 0 }
+      - run: bash panel.sh lista
+        env: { GH_TOKEN: '${{ secrets.TOKEN_DESPLIEGUES }}' }

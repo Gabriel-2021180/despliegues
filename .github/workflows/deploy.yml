@@ -1,0 +1,67 @@
+# Nuevo despliegue: Run workflow > "Use workflow from" > Tags > elegir el build > Run workflow.
+# Se detiene en Aprobadores hasta que alguien pulse "Approve and deploy".
+# Volver atrás es lo mismo, eligiendo un build anterior.
+name: deploy
+run-name: deploy ${{ inputs.build || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build: { required: false, description: 'Solo si no lo elegiste arriba en Tags, por ejemplo api-v1.2.1' }
+
+permissions: { contents: read }
+
+env:
+  BUILD: ${{ inputs.build || github.ref_name }}
+
+jobs:
+  preparar:
+    name: Elegir build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.p.outputs.sha }}
+      etapas: ${{ steps.p.outputs.etapas }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: p
+        run: bash panel.sh preparar
+        env: { GH_TOKEN: '${{ secrets.TOKEN_DESPLIEGUES }}' }
+
+  # Lo que ya superó ese build en el repositorio de su proyecto.
+  etapas:
+    name: ${{ matrix.etapa }}
+    needs: preparar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    strategy: { matrix: { etapa: '${{ fromJSON(needs.preparar.outputs.etapas) }}' } }
+    steps:
+      - run: echo "Superada al construir $BUILD."
+
+  aprobadores:
+    name: Aprobadores
+    needs: [preparar, etapas]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    environment: Aprobadores
+    steps:
+      - run: echo "Aprobado $BUILD" >> "$GITHUB_STEP_SUMMARY"
+
+  instalar:
+    name: Instalar en el servidor
+    needs: [preparar, aprobadores]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash panel.sh instalar
+        env: { GH_TOKEN: '${{ secrets.TOKEN_DESPLIEGUES }}', SHA: '${{ needs.preparar.outputs.sha }}' }
+
+  revisar:
+    name: Revisar producción
+    needs: instalar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash panel.sh revisar
