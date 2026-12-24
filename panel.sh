@@ -86,6 +86,8 @@ revisar() {
 
 lista() { # trae los builds de cada proyecto como etiquetas de este repositorio
   local p t nuevos=0 fallo=0 tags hay
+  # Sin token todavía: la revisión automática no avisa con un error cada 10 minutos.
+  [ -n "${GH_TOKEN:-}" ] || [ "${GITHUB_EVENT_NAME:-}" != schedule ] || { echo "Falta TOKEN_DESPLIEGUES."; return 0; }
   con_token
   for p in $PROYECTOS; do
     proyecto "$p"
